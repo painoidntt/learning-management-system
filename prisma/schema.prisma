@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  INSTRUCTOR
+  ADMIN
+}
+
+enum SubmissionStatus {
+  PENDING
+  SUBMITTED
+  GRADED
+}
+
+model User {
+  id          Int          @id @default(autoincrement())
+  email       String       @unique
+  password    String
+  fullName    String
+  role        Role         @default(STUDENT) 
+  createdAt   DateTime     @default(now())
+
+  coursesCreated Course[]    @relation("InstructorCourses") 
+  enrollments    Enrollment[] 
+  submissions    AssignmentSubmission[] 
+}
+
+model Course {
+  id          Int          @id @default(autoincrement())
+  title       String
+  description String?
+  instructorId Int
+  instructor   User        @relation("InstructorCourses", fields: [instructorId], references: [id])
+  
+  lessons     Lesson[]
+  assignments Assignment[]
+  enrollments Enrollment[]
+  
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Lesson {
+  id          Int      @id @default(autoincrement())
+  title       String
+  content     String   // Có thể là mô tả hoặc link video
+  courseId    Int
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+}
+
+model Enrollment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  courseId  Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enrolledAt DateTime @default(now())
+
+  @@unique([userId, courseId]) // Một HS không thể đăng ký 1 khóa 2 lần
+}
+
+model Assignment {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  courseId    Int
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  submissions AssignmentSubmission[]
+}
+
+model AssignmentSubmission {
+  id           Int              @id @default(autoincrement())
+  content      String           // Nội dung bài làm (link hoặc text)
+  status       SubmissionStatus @default(PENDING)
+  studentId    Int
+  assignmentId Int
+  student      User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  
+  submittedAt  DateTime         @default(now())
+}
